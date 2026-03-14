@@ -1,0 +1,38 @@
+---
+name: test
+on: pull_request
+jobs:
+  test:
+    timeout-minutes: 10
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: Install Trivy and Reviewdog by aqua
+        uses: aquaproj/aqua-installer@11dd79b4e498d471a9385aa9fb7f62bb5f52a73c # v4.0.4
+        with:
+          aqua_version: v2.57.0
+          aqua_opts: ""
+
+      - name: Run Trivy and generate SARIF
+        run: trivy config --format sarif . > sarif.json
+        working-directory: foo
+      - run: cat sarif.json
+        working-directory: foo
+      - name: Run Reviewdog using SARIF
+        working-directory: foo
+        env:
+          REVIEWDOG_GITHUB_API_TOKEN: ${{ github.token }}
+        run: |
+          cat sarif.json |
+            reviewdog -f sarif \
+              -name trivy \
+              -filter-mode nofilter \
+              -reporter github-pr-review \
+              -level warning \
+              -fail-level any
